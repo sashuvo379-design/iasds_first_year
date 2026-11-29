@@ -1,7 +1,7 @@
 /* ==========================================================================
    IASDS Empirical Exam Intelligence & Unit Importance Engine (2017–2025)
    Derived from ISRT 1st Incourse, 2nd Incourse, and Year Final question papers
-   alongside Batch-32 official course outlines and lecture materials.
+   alongside official course outlines and lecture materials.
    ========================================================================== */
 
 export const STAR_META = {

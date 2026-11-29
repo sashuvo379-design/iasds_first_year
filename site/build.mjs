@@ -1632,7 +1632,7 @@ function buildExamPrepPage(courses, flatLessons) {
       <span class="editorial-header__eyebrow">EMPIRICAL PAST-PAPER ANALYSIS &middot; 2017–2025</span>
       <h1>ISRT Exam Pattern &amp; Priority Guide</h1>
       <p class="editorial-header__lead">
-        Synthesized directly from ISRT 1st Incourse, 2nd Incourse, and Year Final examination papers alongside Batch-32 course materials. Every lesson and every section unit across the archive carries an empirical <strong>★</strong>, <strong>★★</strong>, or <strong>★★★</strong> importance rating.
+        Synthesized directly from ISRT 1st Incourse, 2nd Incourse, and Year Final examination papers alongside official course materials. Every lesson and every section unit across the archive carries an empirical <strong>★</strong>, <strong>★★</strong>, or <strong>★★★</strong> importance rating.
       </p>
     </header>
 
