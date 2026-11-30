@@ -700,6 +700,8 @@ function renderPageShell({
   ${renderDialogs(includeReset, includeLightbox)}
   ${extraBodyEnd}
   <script type="module" src="${root}js/app.js"></script>
+  <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+  <script defer src="/_vercel/insights/script.js"></script>
 </body>
 </html>
 `;
