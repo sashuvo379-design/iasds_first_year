@@ -8,6 +8,7 @@ import {
   getLastOpened,
   getLessonStatus,
   getPreferredTheme,
+  getPreferredViewMode,
   getReadingPrefs,
   isCompleted,
   markVisited,
@@ -15,6 +16,7 @@ import {
   resetAllProgress,
   saveReadingPref,
   saveTheme,
+  saveViewMode,
   toggleCompleted,
 } from './progress.js';
 import { initLessonToc, initReadingProgressBar } from './toc.js';
@@ -24,6 +26,8 @@ import { initGlobalTimer, initPlannerPage } from './timer-planner.js';
 const ICONS = {
   sun: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>',
   moon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>',
+  smartphone: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>',
+  monitor: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>',
   checkCircle: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>',
   clock: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
   circle: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg>',
@@ -67,6 +71,41 @@ function toggleTheme() {
   const next = current === 'dark' ? 'light' : 'dark';
   applyTheme(next, true);
   showToast(next === 'dark' ? 'Dark theme enabled' : 'Light theme enabled');
+}
+
+/* ---------- Mobile / Desktop View Mode Management ---------- */
+function applyViewMode(mode, persist = false) {
+  const next = mode === 'mobile' ? 'mobile' : 'desktop';
+  document.documentElement.dataset.view = next;
+  if (persist) saveViewMode(next);
+
+  const isNarrowDevice = Math.min(window.screen?.width || 1024, window.screen?.availWidth || 1024) <= 768;
+  const vp = document.querySelector('meta[name="viewport"]');
+  if (vp) {
+    if (isNarrowDevice && next === 'desktop') {
+      vp.setAttribute('content', 'width=1120');
+    } else {
+      vp.setAttribute('content', 'width=device-width, initial-scale=1.0');
+    }
+  }
+
+  const btn = document.getElementById('siteViewModeToggle');
+  if (btn) {
+    btn.innerHTML = next === 'mobile' ? ICONS.monitor : ICONS.smartphone;
+    btn.setAttribute('aria-label', next === 'mobile' ? 'Switch to desktop view' : 'Switch to mobile view');
+    btn.title = next === 'mobile' ? 'Switch to Desktop View (v)' : 'Switch to Mobile View (v)';
+    btn.setAttribute('aria-pressed', next === 'mobile' ? 'true' : 'false');
+  }
+
+  window.dispatchEvent(new CustomEvent('iasds:viewmodechange', { detail: { view: next } }));
+  window.setTimeout(() => window.dispatchEvent(new Event('resize')), 60);
+}
+
+function toggleViewMode() {
+  const current = document.documentElement.dataset.view === 'mobile' ? 'mobile' : 'desktop';
+  const next = current === 'mobile' ? 'desktop' : 'mobile';
+  applyViewMode(next, true);
+  showToast(next === 'mobile' ? 'Mobile View enabled' : 'Desktop View enabled');
 }
 
 /* ---------- Reading Controls & Focus Mode ---------- */
@@ -164,7 +203,7 @@ function initSidebar() {
 
   if (!sidebar || !toggleBtn) return;
 
-  const isMobile = () => window.innerWidth < 1024;
+  const isMobile = () => window.innerWidth < 1024 || document.documentElement.dataset.view === 'mobile';
 
   const closeDrawer = () => {
     sidebar.dataset.open = 'false';
@@ -617,6 +656,12 @@ function initKeyboardShortcuts(lessonActions) {
       return;
     }
 
+    if (ev.key === 'v' || ev.key === 'V') {
+      ev.preventDefault();
+      toggleViewMode();
+      return;
+    }
+
     if (ev.key === '?') {
       ev.preventDefault();
       const dialog = document.getElementById('shortcutsDialog');
@@ -660,10 +705,17 @@ function initKeyboardShortcuts(lessonActions) {
 function boot() {
   // Apply saved or system theme
   applyTheme(getPreferredTheme(), false);
+  // Apply saved or device-appropriate view mode
+  applyViewMode(getPreferredViewMode(), false);
 
   const themeBtn = document.getElementById('siteThemeToggle');
   if (themeBtn) {
     themeBtn.addEventListener('click', toggleTheme);
+  }
+
+  const viewBtn = document.getElementById('siteViewModeToggle');
+  if (viewBtn) {
+    viewBtn.addEventListener('click', toggleViewMode);
   }
 
   // Respect system preference changes if the user has not set a manual preference

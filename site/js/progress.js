@@ -13,6 +13,7 @@ const STORAGE_KEYS = {
   focusMode: 'iasds_focus_mode_v1',
   sidebarCollapsed: 'iasds_sidebar_collapsed_v1',
   tocCollapsed: 'iasds_toc_collapsed_v1',
+  viewMode: 'iasds_view_mode_v1',
 };
 
 function safeRead(key, fallback) {
@@ -140,6 +141,25 @@ export function getPreferredTheme() {
 export function saveTheme(theme) {
   try {
     window.localStorage.setItem(STORAGE_KEYS.theme, theme);
+  } catch {
+    // ignore
+  }
+}
+
+export function getPreferredViewMode() {
+  try {
+    const saved = window.localStorage.getItem(STORAGE_KEYS.viewMode);
+    if (saved === 'mobile' || saved === 'desktop') return saved;
+  } catch {
+    // ignore
+  }
+  const narrow = Math.min(window.innerWidth || 1024, window.screen?.width || 1024) <= 768;
+  return narrow ? 'mobile' : 'desktop';
+}
+
+export function saveViewMode(mode) {
+  try {
+    window.localStorage.setItem(STORAGE_KEYS.viewMode, mode);
   } catch {
     // ignore
   }

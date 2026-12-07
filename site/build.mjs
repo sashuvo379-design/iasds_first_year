@@ -56,6 +56,8 @@ const SVG = {
   sliders: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="2" x2="6" y1="14" y2="14"/><line x1="10" x2="14" y1="8" y2="8"/><line x1="18" x2="22" y1="16" y2="16"/></svg>',
   calendarCheck: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/></svg>',
   bot: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>',
+  smartphone: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>',
+  monitor: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>',
 };
 
 /* ---------- Utilities ---------- */
@@ -566,6 +568,7 @@ function renderHeader({ root, activeNav, isLesson }) {
               </div>`
             : ''
         }
+        <button type="button" id="siteViewModeToggle" class="btn btn--ghost btn--icon view-mode-toggle" aria-label="Switch to mobile view" title="Switch between Mobile and Desktop view (v)">${SVG.smartphone}</button>
         <button type="button" id="siteThemeToggle" class="btn btn--ghost btn--icon" aria-label="Toggle color theme" title="Toggle theme (t)">${SVG.moon}</button>
         <button type="button" id="shortcutsHelpBtn" class="btn btn--ghost btn--icon" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">${SVG.help}</button>
         ${
@@ -594,6 +597,7 @@ function renderDialogs(includeReset = false, includeLightbox = false) {
           <tr><td><kbd>/</kbd></td><td>Open or focus full-text search</td></tr>
           <tr><td><kbd>&larr;</kbd> / <kbd>&rarr;</kbd></td><td>Previous / Next lesson</td></tr>
           <tr><td><kbd>t</kbd></td><td>Toggle light and dark theme</td></tr>
+          <tr><td><kbd>v</kbd></td><td>Toggle mobile and desktop view</td></tr>
           <tr><td><kbd>m</kbd></td><td>Mark current lesson as complete / incomplete</td></tr>
           <tr><td><kbd>?</kbd></td><td>Show or close this shortcut guide</td></tr>
           <tr><td><kbd>Esc</kbd></td><td>Close open drawer or modal dialog</td></tr>
@@ -655,6 +659,32 @@ function renderFooter(root) {
   </footer>`;
 }
 
+function renderMobileBottomNav(root, activeNav) {
+  return `
+  <nav class="mobile-bottom-nav" aria-label="Mobile navigation">
+    <a class="mobile-bottom-nav__item" href="${root}index.html"${activeNav === 'home' ? ' aria-current="page"' : ''}>
+      ${SVG.bookOpen}
+      <span>Courses</span>
+    </a>
+    <a class="mobile-bottom-nav__item" href="${root}exam-prep/index.html"${activeNav === 'exam-prep' ? ' aria-current="page"' : ''}>
+      ${SVG.target}
+      <span>Exams</span>
+    </a>
+    <a class="mobile-bottom-nav__item" href="${root}planner/index.html"${activeNav === 'planner' ? ' aria-current="page"' : ''}>
+      ${SVG.calendarCheck}
+      <span>Planner</span>
+    </a>
+    <a class="mobile-bottom-nav__item" href="${root}bookmarks/index.html"${activeNav === 'bookmarks' ? ' aria-current="page"' : ''}>
+      ${SVG.bookmark}
+      <span>Saved</span>
+    </a>
+    <a class="mobile-bottom-nav__item" href="${root}search/index.html"${activeNav === 'search' ? ' aria-current="page"' : ''}>
+      ${SVG.search}
+      <span>Search</span>
+    </a>
+  </nav>`;
+}
+
 function renderPageShell({
   lang = 'en',
   root,
@@ -697,6 +727,7 @@ function renderPageShell({
   ${renderHeader({ root, activeNav, isLesson })}
   ${bodyContent}
   ${renderFooter(root)}
+  ${renderMobileBottomNav(root, activeNav)}
   ${renderDialogs(includeReset, includeLightbox)}
   ${extraBodyEnd}
   <script type="module" src="${root}js/app.js"></script>
