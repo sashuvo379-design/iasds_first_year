@@ -83,13 +83,30 @@ function adaptLessonForViewMode(mode) {
   // 1. Wrap bare tables in horizontal scroll wrappers once so real table alignment is preserved
   root.querySelectorAll('table').forEach((table) => {
     const parent = table.parentElement;
-    if (!parent || parent.classList.contains('mobile-scroll-wrap') || parent.classList.contains('overflow-x-auto') || parent.classList.contains('table-wrap')) {
+    if (
+      !parent ||
+      parent.classList.contains('mobile-scroll-wrap') ||
+      parent.classList.contains('overflow-x-auto') ||
+      parent.classList.contains('table-scroll') ||
+      parent.classList.contains('table-wrap')
+    ) {
       return;
     }
     const wrap = document.createElement('div');
     wrap.className = 'mobile-scroll-wrap';
     parent.insertBefore(wrap, table);
     wrap.appendChild(table);
+  });
+
+  // 1b. Ensure fixed-size SVGs without a viewBox get one so vector graphs scale cleanly without scrollbars
+  root.querySelectorAll('svg').forEach((svg) => {
+    if (!svg.getAttribute('viewBox')) {
+      const w = parseFloat(svg.getAttribute('width') || '');
+      const h = parseFloat(svg.getAttribute('height') || '');
+      if (Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0) {
+        svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+      }
+    }
   });
 
   const isMobile = mode === 'mobile';
@@ -141,6 +158,79 @@ function adaptLessonForViewMode(mode) {
   });
 }
 
+let fitMathTimer = null;
+function fitLessonVisualsAndMath() {
+  const root = document.querySelector('.lesson-content');
+  if (!root) return;
+
+  // 1. Auto-fit display equations so they are 100% visible without scrollbars unless genuinely oversized
+  root.querySelectorAll('.katex-display').forEach((displayEl) => {
+    const katexEl = displayEl.querySelector(':scope > .katex');
+    if (!katexEl) return;
+    katexEl.style.fontSize = '';
+    delete displayEl.dataset.mathScroll;
+
+    const availW = displayEl.clientWidth - 4;
+    const contentW = katexEl.scrollWidth;
+    if (availW <= 40 || contentW <= availW + 2) return;
+
+    const ratio = availW / contentW;
+    if (ratio >= 0.66) {
+      // Scale cleanly to fit completely at once with zero scrollbar
+      const pct = Math.max(66, Math.floor(ratio * 96));
+      katexEl.style.fontSize = `${pct}%`;
+    } else {
+      // Genuinely giant formula: keep readable minimum size and allow horizontal scroll
+      katexEl.style.fontSize = '72%';
+      displayEl.dataset.mathScroll = 'true';
+    }
+  });
+
+  // 2. Auto-fit tables: try normal wrapping first, then compact tier, scroll only if genuinely too wide
+  const isMobile = document.documentElement.dataset.view === 'mobile';
+  root.querySelectorAll('table').forEach((table) => {
+    const wrap = table.closest('.mobile-scroll-wrap, .overflow-x-auto, .table-scroll, .table-wrap');
+    delete table.dataset.tableCompact;
+    if (wrap) delete wrap.dataset.needsScroll;
+    if (!isMobile || !wrap) return;
+
+    const availW = wrap.clientWidth;
+    if (availW <= 40) return;
+
+    if (table.scrollWidth > availW + 4) {
+      table.dataset.tableCompact = 'true';
+      if (table.scrollWidth > availW + 4) {
+        wrap.dataset.needsScroll = 'true';
+      }
+    }
+  });
+}
+
+function scheduleFitLessonVisuals() {
+  window.clearTimeout(fitMathTimer);
+  fitMathTimer = window.setTimeout(() => {
+    fitLessonVisualsAndMath();
+  }, 80);
+}
+
+let lessonFitListenersBound = false;
+function bindLessonFitListeners() {
+  if (lessonFitListenersBound) return;
+  const root = document.querySelector('.lesson-content');
+  if (!root) return;
+  lessonFitListenersBound = true;
+
+  window.addEventListener('load', () => {
+    fitLessonVisualsAndMath();
+    window.setTimeout(fitLessonVisualsAndMath, 450);
+  });
+  window.addEventListener('resize', scheduleFitLessonVisuals);
+  root.addEventListener('click', () => {
+    window.setTimeout(fitLessonVisualsAndMath, 80);
+  });
+  root.addEventListener('toggle', scheduleFitLessonVisuals, true);
+}
+
 function applyViewMode(mode, persist = false) {
   const next = mode === 'mobile' ? 'mobile' : 'desktop';
   document.documentElement.dataset.view = next;
@@ -165,10 +255,18 @@ function applyViewMode(mode, persist = false) {
   }
 
   adaptLessonForViewMode(next);
+  bindLessonFitListeners();
 
   window.dispatchEvent(new CustomEvent('iasds:viewmodechange', { detail: { view: next } }));
-  window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
-  window.setTimeout(() => window.dispatchEvent(new Event('resize')), 140);
+  window.requestAnimationFrame(() => {
+    window.dispatchEvent(new Event('resize'));
+    fitLessonVisualsAndMath();
+  });
+  window.setTimeout(() => {
+    window.dispatchEvent(new Event('resize'));
+    fitLessonVisualsAndMath();
+  }, 180);
+  window.setTimeout(fitLessonVisualsAndMath, 700);
 }
 
 function toggleViewMode() {
