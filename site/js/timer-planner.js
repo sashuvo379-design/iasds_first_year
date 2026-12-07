@@ -412,23 +412,39 @@ export function initGlobalTimer(showToast) {
   };
 
   // Toggle popover
-  toggleBtn.addEventListener('click', (ev) => {
-    ev.stopPropagation();
-    const readingPopover = document.getElementById('readingPopover');
-    if (readingPopover && !readingPopover.hidden) {
-      readingPopover.hidden = true;
-      document.getElementById('readingControlsBtn')?.setAttribute('aria-expanded', 'false');
+  const mobileTimerBtn = document.getElementById('mobileTimerNavBtn');
+  const setPopoverOpen = (willOpen) => {
+    if (willOpen) {
+      const readingPopover = document.getElementById('readingPopover');
+      if (readingPopover && !readingPopover.hidden) {
+        readingPopover.hidden = true;
+        document.getElementById('readingControlsBtn')?.setAttribute('aria-expanded', 'false');
+      }
     }
-    const willOpen = popover.hidden;
     popover.hidden = !willOpen;
     toggleBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-    syncUi();
+    mobileTimerBtn?.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    if (willOpen) syncUi();
+  };
+
+  toggleBtn.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    setPopoverOpen(popover.hidden);
+  });
+
+  mobileTimerBtn?.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    setPopoverOpen(popover.hidden);
   });
 
   document.addEventListener('click', (ev) => {
-    if (!popover.hidden && !popover.contains(ev.target) && !toggleBtn.contains(ev.target)) {
-      popover.hidden = true;
-      toggleBtn.setAttribute('aria-expanded', 'false');
+    if (
+      !popover.hidden &&
+      !popover.contains(ev.target) &&
+      !toggleBtn.contains(ev.target) &&
+      !(mobileTimerBtn && mobileTimerBtn.contains(ev.target))
+    ) {
+      setPopoverOpen(false);
     }
   });
 

@@ -670,10 +670,10 @@ function renderMobileBottomNav(root, activeNav) {
       ${SVG.target}
       <span>Exams</span>
     </a>
-    <a class="mobile-bottom-nav__item" href="${root}planner/index.html"${activeNav === 'planner' ? ' aria-current="page"' : ''}>
-      ${SVG.calendarCheck}
-      <span>Planner</span>
-    </a>
+    <button type="button" id="mobileTimerNavBtn" class="mobile-bottom-nav__item" aria-label="Open Study Timer" aria-expanded="false" aria-controls="timerPopover">
+      ${SVG.clock}
+      <span>Timer</span>
+    </button>
     <a class="mobile-bottom-nav__item" href="${root}bookmarks/index.html"${activeNav === 'bookmarks' ? ' aria-current="page"' : ''}>
       ${SVG.bookmark}
       <span>Saved</span>
