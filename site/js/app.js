@@ -175,13 +175,13 @@ function fitLessonVisualsAndMath() {
     if (availW <= 40 || contentW <= availW + 2) return;
 
     const ratio = availW / contentW;
-    if (ratio >= 0.66) {
-      // Scale cleanly to fit completely at once with zero scrollbar
-      const pct = Math.max(66, Math.floor(ratio * 96));
+    if (ratio >= 0.80) {
+      // Scale gently (never below 80%) so it stays crisp and fits completely at once
+      const pct = Math.max(80, Math.floor(ratio * 97));
       katexEl.style.fontSize = `${pct}%`;
     } else {
-      // Genuinely giant formula: keep readable minimum size and allow horizontal scroll
-      katexEl.style.fontSize = '72%';
+      // Genuinely wide formula: keep readable 84% size and allow smooth horizontal scroll
+      katexEl.style.fontSize = '84%';
       displayEl.dataset.mathScroll = 'true';
     }
   });
