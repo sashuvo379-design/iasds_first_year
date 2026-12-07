@@ -799,74 +799,283 @@ html[data-theme="dark"] .lesson-content .exam-svg-fig figcaption {
 }
 
 /* ==========================================================================
-   Mobile View Lesson Content Harmonization (html[data-view="mobile"])
-   Clean mobile text ratio, single-column grids, and zero horizontal overflow
-   for KaTeX equations, tables, SVGs, interactive labs, and canvases.
+   Mobile View Lesson Content Engine (html[data-view="mobile"])
+   Transforms ALL inside-lesson materials across all 7 courses (Tailwind +
+   custom scoped styles + inline grids/widths) into an authentic, unclipped,
+   well-proportioned mobile study layout.
    ========================================================================== */
+
+html[data-view="mobile"] .lesson-content {
+  overflow-x: clip;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+}
+
+/* 1. Never let any child card, grid track, or flex item blow past the mobile width */
+html[data-view="mobile"] .lesson-content > *,
+html[data-view="mobile"] .lesson-content section,
+html[data-view="mobile"] .lesson-content article,
+html[data-view="mobile"] .lesson-content .grid > *,
+html[data-view="mobile"] .lesson-content [class*="grid-cols-"] > *,
+html[data-view="mobile"] .lesson-content .flex > *,
+html[data-view="mobile"] .lesson-content [class*="grid-"] > * {
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+
+/* 2. CRITICAL: Reset ALL Tailwind col-span / col-start / col-end so no card can
+      create an implicit 2nd/3rd column and push sibling cards off-screen! */
+html[data-view="mobile"] .lesson-content [class*="col-span-"],
+html[data-view="mobile"] .lesson-content [class*="col-start-"],
+html[data-view="mobile"] .lesson-content [class*="col-end-"] {
+  grid-column: 1 / -1 !important;
+}
+
+/* 3. Collapse ALL Tailwind grids and 50+ custom course multi-column grids to 1 column
+      (excluding genuine matrix grids and compact 2-col stat/metric bars) */
+html[data-view="mobile"] .lesson-content :is(
+  .grid,
+  [class*="grid-cols-"],
+  .exam-svg-grid,
+  .grid-2,
+  .grid-3,
+  .grid-4,
+  .grid-5,
+  .split-2,
+  .two-col,
+  .three-col,
+  .lab-grid,
+  .lab-layout,
+  .lab2-grid,
+  .dual-canvas-grid,
+  .shifted-grid,
+  .compare-grid,
+  .mirror-grid,
+  .ppf-lab-grid,
+  .eqm-grid,
+  .wallis-grid,
+  .sandbox-grid,
+  .surface-grid,
+  .tri-grid,
+  .trap-grid,
+  .traps-grid,
+  .axiom-grid,
+  .bonus-grid,
+  .choice-grid,
+  .obj-grid,
+  .calc-grid,
+  .wizard-grid,
+  .flowchart-row,
+  .pipeline-row,
+  .pipe-bar,
+  .pipeline-bar,
+  .stepper-bar,
+  .stage-bar,
+  .timeline,
+  .layout,
+  .controls-grid,
+  .slider-grid,
+  .rate-grid,
+  .ratio-grid,
+  .pf-selector,
+  .radical-selector,
+  .mcq-options,
+  .quiz-options,
+  .options,
+  .tab-grid-header,
+  .controls-bar,
+  .eq-inputs,
+  .cards-grid,
+  .formula-grid,
+  [data-mobile-stack="true"]
+):not(.matrix-grid):not(.mat-grid-3):not(.mat-grid-4):not(.mat3-grid):not(.mat3-aug-grid):not(.mat-bracket):not(.hero-meta):not(.hero-stats):not(.metric-grid):not(.metric-row):not(.readout-grid):not(.telemetry):not(.telemetry-grid):not(.telemetry-bar):not(.toggle-grid):not(.scale-btn-grid) {
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 10px !important;
+}
+
+/* 4. Compact 2-column grids for stat/telemetry/metric strips (clean mobile dashboard feel) */
+html[data-view="mobile"] .lesson-content :is(
+  .hero-meta,
+  .hero-stats,
+  .metric-grid,
+  .metric-row,
+  .readout-grid,
+  .telemetry,
+  .telemetry-grid,
+  .telemetry-bar,
+  .toggle-grid,
+  .scale-btn-grid
+) {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+}
+
+/* 5. Keep matrix input/display grids as genuine matrices with touch scroll if wide */
+html[data-view="mobile"] .lesson-content :is(
+  .matrix-grid,
+  .mat-grid-3,
+  .mat-grid-4,
+  .mat3-grid,
+  .mat3-aug-grid,
+  .mat-bracket
+) {
+  max-width: 100% !important;
+  overflow-x: auto;
+}
+
+/* 6. Collapse desktop-breakpoint horizontal flex layouts to vertical mobile stacks */
+html[data-view="mobile"] .lesson-content :is(
+  [class*="sm:flex-row"],
+  [class*="md:flex-row"],
+  [class*="lg:flex-row"],
+  [class*="xl:flex-row"]
+) {
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 10px !important;
+}
+
+html[data-view="mobile"] .lesson-content .flex {
+  flex-wrap: wrap !important;
+}
+
+/* 7. Neutralize desktop fixed pixel widths inside lessons */
+html[data-view="mobile"] .lesson-content :is(
+  [class*="w-["],
+  [class*="min-w-["],
+  [class*="lg:w-["]
+):not(table):not(svg) {
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+
+html[data-view="mobile"] .lesson-content :is(
+  [class*="w-[3"],
+  [class*="w-[4"],
+  [class*="w-[5"],
+  [class*="w-[6"],
+  [class*="w-[7"],
+  [class*="w-[8"],
+  [class*="w-[9"],
+  [class*="w-[1"]
+):not(table) {
+  width: 100% !important;
+}
+
+/* 8. Realistic, compact mobile card & section spacing (eliminate nested padding bloat) */
 html[data-view="mobile"] .lesson-content > section,
 html[data-view="mobile"] .lesson-content .section-block,
 html[data-view="mobile"] .lesson-content .section-card {
-  padding: 13px 12px !important;
-  margin-bottom: 14px !important;
-  border-radius: var(--radius-sm) !important;
+  padding: 12px 11px !important;
+  margin-bottom: 12px !important;
+  border-radius: 10px !important;
 }
 
-html[data-view="mobile"] .lesson-content h2 {
-  font-size: 1.18rem !important;
+html[data-view="mobile"] .lesson-content article,
+html[data-view="mobile"] .lesson-content :is(.p-5, .p-6, .p-7, [class*="sm:p-6"], [class*="sm:p-7"], [class*="sm:p-8"]) {
+  padding: 12px !important;
+}
+
+html[data-view="mobile"] .lesson-content :is(.px-5, .px-6, [class*="sm:px-6"], [class*="lg:px-8"]) {
+  padding-left: 11px !important;
+  padding-right: 11px !important;
+}
+
+html[data-view="mobile"] .lesson-content :is(.py-5, .py-6, .py-8, [class*="lg:py-8"]) {
+  padding-top: 11px !important;
+  padding-bottom: 11px !important;
+}
+
+html[data-view="mobile"] .lesson-content :is(.callout, .formula-box, .trap-box, .card, .exam-card, .quiz-q, .vault-item, .tf-item) {
+  padding: 10px 11px !important;
+  border-radius: 8px !important;
+}
+
+html[data-view="mobile"] .lesson-content .sec-head,
+html[data-view="mobile"] .lesson-content .section-header {
+  padding-bottom: 8px !important;
+  margin-bottom: 10px !important;
+}
+
+/* 9. Authentic Mobile Typography Ratios */
+html[data-view="mobile"] .lesson-content h1,
+html[data-view="mobile"] .lesson-content :is(.text-3xl, .text-4xl, [class*="sm:text-3xl"], [class*="sm:text-4xl"], [class*="lg:text-4xl"], [class*="lg:text-5xl"]) {
+  font-size: 1.24rem !important;
+  line-height: 1.26 !important;
+}
+
+html[data-view="mobile"] .lesson-content h2,
+html[data-view="mobile"] .lesson-content :is(.text-2xl, [class*="sm:text-2xl"]) {
+  font-size: 1.08rem !important;
   line-height: 1.28 !important;
 }
 
-html[data-view="mobile"] .lesson-content h3 {
-  font-size: 1.03rem !important;
+html[data-view="mobile"] .lesson-content h3,
+html[data-view="mobile"] .lesson-content .text-xl,
+html[data-view="mobile"] .lesson-content .text-lg {
+  font-size: 0.96rem !important;
   line-height: 1.32 !important;
 }
 
 html[data-view="mobile"] .lesson-content h4 {
-  font-size: 0.96rem !important;
+  font-size: 0.9rem !important;
+  line-height: 1.34 !important;
 }
 
 html[data-view="mobile"] .lesson-content .acc-btn,
 html[data-view="mobile"] .lesson-content details > summary,
 html[data-view="mobile"] .lesson-content .btn-primary,
 html[data-view="mobile"] .lesson-content .btn-outline,
-html[data-view="mobile"] .lesson-content .btn {
-  font-size: 0.88rem !important;
-  padding: 0.65rem 0.8rem !important;
+html[data-view="mobile"] .lesson-content .btn,
+html[data-view="mobile"] .lesson-content button:not(.heading-bookmark-btn):not(.code-copy-btn) {
+  font-size: 0.82rem !important;
+  line-height: 1.35 !important;
+  max-width: 100%;
 }
 
-/* Prevent horizontal clipping on wide equations, tables, code & diagrams */
+html[data-view="mobile"] .lesson-content .acc-btn,
+html[data-view="mobile"] .lesson-content details > summary {
+  padding: 0.62rem 0.78rem !important;
+}
+
+html[data-view="mobile"] .lesson-content .heading-bookmark-btn {
+  width: 24px;
+  height: 24px;
+  margin-left: 4px;
+}
+
+/* 10. Clean Overflow Protection for Math, Tables, Code, SVGs & Canvases */
 html[data-view="mobile"] .lesson-content .katex-display {
   overflow-x: auto;
   overflow-y: hidden;
   max-width: 100%;
-  padding: 6px 2px;
+  padding: 5px 2px;
+  margin: 0.6rem 0;
   -webkit-overflow-scrolling: touch;
 }
 
 html[data-view="mobile"] .lesson-content .katex {
-  font-size: 0.96em;
+  font-size: 0.93em;
 }
 
 html[data-view="mobile"] .lesson-content table {
-  display: block;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
   max-width: 100%;
-  font-size: 0.84rem !important;
+  font-size: 0.8rem !important;
+  line-height: 1.4 !important;
 }
 
 html[data-view="mobile"] .lesson-content th,
 html[data-view="mobile"] .lesson-content td {
-  font-size: 0.84rem !important;
-  padding: 6px 8px !important;
+  font-size: 0.8rem !important;
+  padding: 5px 7px !important;
 }
 
 html[data-view="mobile"] .lesson-content pre,
 html[data-view="mobile"] .lesson-content pre.stem-leaf-pre {
   max-width: 100%;
   overflow-x: auto;
-  font-size: 0.82rem !important;
-  padding: 10px !important;
+  font-size: 0.78rem !important;
+  padding: 9px 10px !important;
 }
 
 html[data-view="mobile"] .lesson-content svg,
@@ -877,30 +1086,17 @@ html[data-view="mobile"] .lesson-content img {
 }
 
 html[data-view="mobile"] .lesson-content .exam-svg-fig {
-  padding: 0.55rem !important;
+  padding: 0.5rem !important;
 }
 
-html[data-view="mobile"] .lesson-content .exam-svg-grid,
-html[data-view="mobile"] .lesson-content .grid-2,
-html[data-view="mobile"] .lesson-content .grid-3,
-html[data-view="mobile"] .lesson-content .two-col,
-html[data-view="mobile"] .lesson-content .three-col,
-html[data-view="mobile"] .lesson-content .lab-grid,
-html[data-view="mobile"] .lesson-content .cards-grid,
-html[data-view="mobile"] .lesson-content .formula-grid,
-html[data-view="mobile"] .lesson-content [class*="grid-cols-2"],
-html[data-view="mobile"] .lesson-content [class*="grid-cols-3"],
-html[data-view="mobile"] .lesson-content [class*="grid-cols-4"] {
-  grid-template-columns: 1fr !important;
-  gap: 10px !important;
+html[data-view="mobile"] .lesson-content .exam-svg-fig figcaption {
+  font-size: 0.78rem !important;
 }
 
-html[data-view="mobile"] .lesson-content .callout,
-html[data-view="mobile"] .lesson-content .formula-box,
-html[data-view="mobile"] .lesson-content .trap-box,
-html[data-view="mobile"] .lesson-content .card,
-html[data-view="mobile"] .lesson-content .exam-card,
-html[data-view="mobile"] .lesson-content .quiz-q {
-  padding: 11px 12px !important;
+html[data-view="mobile"] .lesson-content input[type="range"],
+html[data-view="mobile"] .lesson-content select,
+html[data-view="mobile"] .lesson-content input[type="text"],
+html[data-view="mobile"] .lesson-content input[type="number"] {
+  max-width: 100%;
 }
 

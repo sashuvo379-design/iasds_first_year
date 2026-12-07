@@ -74,6 +74,73 @@ function toggleTheme() {
 }
 
 /* ---------- Mobile / Desktop View Mode Management ---------- */
+const MATRIX_SELECTOR = '.matrix-grid, .mat-grid-3, .mat-grid-4, .mat3-grid, .mat3-aug-grid, .mat-bracket';
+
+function adaptLessonForViewMode(mode) {
+  const root = document.querySelector('.lesson-content');
+  if (!root) return;
+
+  // 1. Wrap bare tables in horizontal scroll wrappers once so real table alignment is preserved
+  root.querySelectorAll('table').forEach((table) => {
+    const parent = table.parentElement;
+    if (!parent || parent.classList.contains('mobile-scroll-wrap') || parent.classList.contains('overflow-x-auto') || parent.classList.contains('table-wrap')) {
+      return;
+    }
+    const wrap = document.createElement('div');
+    wrap.className = 'mobile-scroll-wrap';
+    parent.insertBefore(wrap, table);
+    wrap.appendChild(table);
+  });
+
+  const isMobile = mode === 'mobile';
+
+  // 2. Adapt inline multi-column grids (excluding matrices) & inline wide widths
+  root.querySelectorAll('[style]').forEach((el) => {
+    if (el.matches(MATRIX_SELECTOR)) return;
+
+    if (isMobile) {
+      const gtc = el.style.gridTemplateColumns;
+      if (gtc && !/^\s*(?:1fr|minmax\(0,\s*1fr\))\s*$/i.test(gtc)) {
+        if (!('origGridCols' in el.dataset)) {
+          el.dataset.origGridCols = gtc;
+        }
+        el.dataset.mobileStack = 'true';
+        el.style.gridTemplateColumns = 'minmax(0, 1fr)';
+      }
+
+      const mw = parseFloat(el.style.minWidth || '');
+      if (Number.isFinite(mw) && mw >= 200 && el.style.minWidth.endsWith('px')) {
+        if (!('origMinWidth' in el.dataset)) {
+          el.dataset.origMinWidth = el.style.minWidth;
+        }
+        el.style.minWidth = '0px';
+      }
+
+      const w = parseFloat(el.style.width || '');
+      if (Number.isFinite(w) && w >= 280 && el.style.width.endsWith('px') && !/^(SVG|CANVAS|IMG|TABLE)$/i.test(el.tagName)) {
+        if (!('origWidth' in el.dataset)) {
+          el.dataset.origWidth = el.style.width;
+        }
+        el.style.width = '100%';
+      }
+    } else {
+      if ('origGridCols' in el.dataset) {
+        el.style.gridTemplateColumns = el.dataset.origGridCols;
+        delete el.dataset.origGridCols;
+        delete el.dataset.mobileStack;
+      }
+      if ('origMinWidth' in el.dataset) {
+        el.style.minWidth = el.dataset.origMinWidth;
+        delete el.dataset.origMinWidth;
+      }
+      if ('origWidth' in el.dataset) {
+        el.style.width = el.dataset.origWidth;
+        delete el.dataset.origWidth;
+      }
+    }
+  });
+}
+
 function applyViewMode(mode, persist = false) {
   const next = mode === 'mobile' ? 'mobile' : 'desktop';
   document.documentElement.dataset.view = next;
@@ -97,8 +164,11 @@ function applyViewMode(mode, persist = false) {
     btn.setAttribute('aria-pressed', next === 'mobile' ? 'true' : 'false');
   }
 
+  adaptLessonForViewMode(next);
+
   window.dispatchEvent(new CustomEvent('iasds:viewmodechange', { detail: { view: next } }));
-  window.setTimeout(() => window.dispatchEvent(new Event('resize')), 60);
+  window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+  window.setTimeout(() => window.dispatchEvent(new Event('resize')), 140);
 }
 
 function toggleViewMode() {
