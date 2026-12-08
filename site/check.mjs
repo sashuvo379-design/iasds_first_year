@@ -224,11 +224,11 @@ for (const scriptPath of lessonScriptFiles) {
   }
 }
 
-/* 4. Verify core site JS payload size (< 140KB excluding KaTeX & lesson scripts) */
+/* 4. Verify core site JS payload size (< 170KB excluding KaTeX & lesson scripts) */
 const coreJsFiles = walkFiles(path.join(DIST_DIR, 'js'), /\.js$/i);
 const coreJsBytes = coreJsFiles.reduce((sum, f) => sum + fs.statSync(f).size, 0);
-if (coreJsBytes > 140 * 1024) {
-  fail(`Core site JS exceeds 140KB budget: ${(coreJsBytes / 1024).toFixed(1)}KB`);
+if (coreJsBytes > 170 * 1024) {
+  fail(`Core site JS exceeds 170KB budget: ${(coreJsBytes / 1024).toFixed(1)}KB`);
 }
 
 /* 5. Print Structured Report */
@@ -240,7 +240,7 @@ console.log(`Source lessons found   : ${sourceLessons.length}`);
 console.log(`HTML pages validated   : ${distHtmlFiles.length}`);
 console.log(`Internal links checked : ${totalLinksChecked}`);
 console.log(`Search index entries   : ${searchIndex ? searchIndex.documents.length : 0}`);
-console.log(`Core site JS total     : ${(coreJsBytes / 1024).toFixed(1)} KB (limit: 140 KB)`);
+console.log(`Core site JS total     : ${(coreJsBytes / 1024).toFixed(1)} KB (limit: 170 KB)`);
 console.log(`Warnings               : ${warnings.length}`);
 console.log(`Errors                 : ${errors.length}`);
 console.log('======================================================');

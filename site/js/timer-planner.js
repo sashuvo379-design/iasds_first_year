@@ -3,6 +3,15 @@
    Timer stays alive across lesson navigations; Planner connects directly to it.
    ========================================================================== */
 
+import { getCompletedSet } from './progress.js';
+import {
+  EXAM_SCHEDULE,
+  formatShortCountdown,
+  getExamByCourse,
+  getExamState,
+  getNextUpcomingExam,
+} from './exam-schedule.js';
+
 const TIMER_KEY = 'iasds_timer_v1';
 const PLANNER_KEY = 'iasds_planner_v1';
 
@@ -561,21 +570,21 @@ export async function initPlannerPage(showToast) {
     }
   }
 
-  // Load lesson catalog for quick picking
+  // Load lesson catalog for quick picking & Gap-Day Revision Auto-Planner
   const lessonMap = new Map();
+  const lessonsByCourse = new Map();
   if (lessonSelect) {
     try {
       const resp = await fetch(`${root}data/search-index.json`);
       if (resp.ok) {
         const data = await resp.json();
         const docs = data.documents || [];
-        const byCourse = new Map();
         for (const d of docs) {
           lessonMap.set(d.id, d);
-          if (!byCourse.has(d.courseCode)) byCourse.set(d.courseCode, []);
-          byCourse.get(d.courseCode).push(d);
+          if (!lessonsByCourse.has(d.courseCode)) lessonsByCourse.set(d.courseCode, []);
+          lessonsByCourse.get(d.courseCode).push(d);
         }
-        for (const [code, list] of byCourse.entries()) {
+        for (const [code, list] of lessonsByCourse.entries()) {
           const og = document.createElement('optgroup');
           og.label = code;
           for (const l of list) {
@@ -762,6 +771,110 @@ export async function initPlannerPage(showToast) {
     render();
     if (showToast) showToast('Completed tasks cleared');
   });
+
+  // Gap-Day Revision Auto-Planner
+  const autoSelect = document.getElementById('examAutoPlanSelect');
+  const autoBtn = document.getElementById('examAutoPlanBtn');
+  const autoSummary = document.getElementById('examAutoPlanSummary');
+
+  const getAutoPlanForCourse = (courseCode) => {
+    const exam = getExamByCourse(courseCode) || getNextUpcomingExam() || EXAM_SCHEDULE[0];
+    const st = getExamState(exam);
+    const completed = getCompletedSet();
+    const allLessons = (lessonsByCourse.get(exam.courseCode) || []).slice();
+    const incomplete = allLessons
+      .filter((l) => !completed.has(l.id))
+      .sort((a, b) => (b.stars || 2) - (a.stars || 2) || (a.lessonNumber || 0) - (b.lessonNumber || 0));
+    const highYieldLeft = incomplete.filter((l) => Number(l.stars) === 3).length;
+    const daysWindow = st.status === 'upcoming' ? Math.max(1, st.daysCeil) : Math.max(1, exam.gapDays || 2);
+    const targetToday = incomplete.length === 0 ? 0 : Math.max(1, Math.min(4, Math.ceil(incomplete.length / daysWindow)));
+    return { exam, st, allLessons, incomplete, highYieldLeft, daysWindow, targetToday };
+  };
+
+  const renderAutoPlanSummary = () => {
+    if (!autoSelect || !autoSummary) return;
+    const { exam, st, allLessons, incomplete, highYieldLeft, targetToday } = getAutoPlanForCourse(autoSelect.value);
+    const cdText = formatShortCountdown(st);
+    if (!allLessons.length) {
+      autoSummary.textContent = `${exam.displayCode} · ${exam.shortDay}, ${exam.dateLabel} (${cdText}) · ${exam.gapLabel}`;
+      return;
+    }
+    if (incomplete.length === 0) {
+      autoSummary.innerHTML = `<strong>${escapeHtml(exam.displayCode)}</strong> (${escapeHtml(exam.shortDate)} · ${escapeHtml(cdText)}) — All ${allLessons.length} lessons completed! Click to add a quick High-Yield formula review.`;
+      return;
+    }
+    const preview = incomplete
+      .slice(0, targetToday)
+      .map((l) => `L${l.lessonNumber} ${Number(l.stars) === 3 ? '★★★' : Number(l.stars) === 2 ? '★★' : '★'}`)
+      .join(', ');
+    autoSummary.innerHTML = `<strong>${escapeHtml(exam.displayCode)}</strong> (${escapeHtml(exam.shortDate)} &middot; ${escapeHtml(cdText)} &middot; ${escapeHtml(exam.gapLabel)}) &mdash; <strong>${incomplete.length}</strong> lessons left (${highYieldLeft} ★★★) &rarr; Today&rsquo;s target: <strong>${targetToday}</strong> (${escapeHtml(preview)})`;
+  };
+
+  if (autoSelect) {
+    const params = new URLSearchParams(window.location.search);
+    const requestedExam = (params.get('exam') || '').toUpperCase();
+    const defaultExam = getExamByCourse(requestedExam) || getNextUpcomingExam() || EXAM_SCHEDULE[0];
+
+    EXAM_SCHEDULE.forEach((ex) => {
+      const st = getExamState(ex);
+      const opt = document.createElement('option');
+      opt.value = ex.courseCode;
+      opt.textContent = `${ex.displayCode}: ${ex.courseName} — ${ex.shortDay}, ${ex.shortDate} (${formatShortCountdown(st)})`;
+      if (ex.courseCode === defaultExam.courseCode) opt.selected = true;
+      autoSelect.appendChild(opt);
+    });
+
+    autoSelect.addEventListener('change', renderAutoPlanSummary);
+    renderAutoPlanSummary();
+
+    autoBtn?.addEventListener('click', () => {
+      const { exam, incomplete, targetToday } = getAutoPlanForCourse(autoSelect.value);
+      const plan = readPlanner();
+      const existingUrls = new Set(plan.tasks.map((t) => t.lessonUrl).filter(Boolean));
+      let added = 0;
+
+      if (incomplete.length === 0) {
+        const reviewTitle = `${exam.displayCode} Final High-Yield Formula & Trap Review`;
+        if (!plan.tasks.some((t) => t.title === reviewTitle)) {
+          plan.tasks.unshift({
+            id: `t_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            title: reviewTitle,
+            minutes: 30,
+            priority: 'high',
+            lessonUrl: exam.courseUrl,
+            lessonLabel: exam.displayCode,
+            done: false,
+            createdAt: Date.now(),
+          });
+          added = 1;
+        }
+      } else {
+        const picks = incomplete.filter((l) => !existingUrls.has(l.url)).slice(0, targetToday);
+        for (const l of picks.reverse()) {
+          const stars = Number(l.stars) || 2;
+          plan.tasks.unshift({
+            id: `t_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            title: `${exam.displayCode} L${l.lessonNumber}: ${l.title}${stars === 3 ? ' (★★★)' : ''}`,
+            minutes: stars === 3 ? 35 : stars === 2 ? 25 : 20,
+            priority: stars === 3 ? 'high' : 'normal',
+            lessonUrl: l.url,
+            lessonLabel: `${exam.courseCode} L${l.lessonNumber}`,
+            done: false,
+            createdAt: Date.now(),
+          });
+          added += 1;
+        }
+      }
+
+      if (added > 0) {
+        writePlanner(plan);
+        render();
+        if (showToast) showToast(`Added ${added} ${exam.displayCode} revision task${added > 1 ? 's' : ''} to today's plan`);
+      } else {
+        if (showToast) showToast(`Today's ${exam.displayCode} revision tasks are already in your plan`);
+      }
+    });
+  }
 
   window.addEventListener('iasds:plannerchange', render);
   window.addEventListener('storage', (ev) => {

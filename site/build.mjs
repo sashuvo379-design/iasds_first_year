@@ -20,6 +20,12 @@ import {
   upgradeExamAnswersHtml,
   upgradeExamAnswersJs,
 } from './data/exam-script-upgrades.mjs';
+import {
+  EXAM_SCHEDULE,
+  EXAM_SESSION,
+  EXAM_VENUE,
+  getExamByCourse,
+} from './js/exam-schedule.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1117,18 +1123,100 @@ function processLesson(lesson, course, allCourses, flatIndex, flatLessons, sourc
   lesson.searchText = plainText.slice(0, 12000); // Plenty for full-text search while keeping JSON fast
 }
 
+function renderNextExamBanner(root, showRoutineLink = true) {
+  const first = EXAM_SCHEDULE[0];
+  return `
+    <section id="nextExamBanner" class="exam-countdown-banner" aria-label="Next upcoming exam countdown" data-exam-banner>
+      <div class="exam-countdown-banner__info">
+        <div class="exam-countdown-banner__eyebrow">
+          <span class="exam-live-dot" aria-hidden="true"></span>
+          <span data-next-exam-kicker>NEXT EXAM &middot; ${escapeHtml(EXAM_VENUE.toUpperCase())}</span>
+        </div>
+        <h2 class="exam-countdown-banner__title" data-next-exam-title>${escapeHtml(first.displayCode)}: ${escapeHtml(first.courseName)}</h2>
+        <div class="exam-countdown-banner__meta" data-next-exam-meta>
+          ${escapeHtml(first.shortDay)}, ${escapeHtml(first.dateLabel)} &middot; ${escapeHtml(first.timeLabel)} &middot; ${first.credits} Credits
+        </div>
+        <div class="exam-countdown-banner__pace" data-next-exam-progress></div>
+      </div>
+      <div class="exam-countdown-banner__right">
+        <div class="exam-countdown-clock" data-next-exam-clock aria-live="polite">
+          <div class="exam-countdown-unit"><span data-cd-days>--</span><small>Days</small></div>
+          <div class="exam-countdown-unit"><span data-cd-hours>--</span><small>Hrs</small></div>
+          <div class="exam-countdown-unit"><span data-cd-mins>--</span><small>Min</small></div>
+        </div>
+        <div class="exam-countdown-banner__actions">
+          <a class="btn btn--primary btn--sm" data-next-exam-revise href="${root}${first.courseUrl}">Revise Now ${SVG.arrowRight}</a>
+          ${
+            showRoutineLink
+              ? `<a class="btn btn--secondary btn--sm" href="${root}exam-prep/index.html#examRoutineSection">Full Routine</a>`
+              : `<a class="btn btn--secondary btn--sm" data-next-exam-plan href="${root}planner/index.html?exam=${first.courseCode}">Auto-Plan</a>`
+          }
+        </div>
+      </div>
+    </section>`;
+}
+
+function renderExamRoutineCard(root) {
+  const rowsHtml = EXAM_SCHEDULE.map((ex) => `
+      <div class="routine-row" data-routine-row data-course-code="${ex.courseCode}">
+        <div class="routine-row__date">
+          <span class="routine-row__day">${escapeHtml(ex.shortDay)}</span>
+          <strong class="routine-row__dt">${escapeHtml(ex.shortDate)}</strong>
+          <span class="routine-row__yr">${ex.dateStr.slice(0, 4)}</span>
+        </div>
+        <div class="routine-row__main">
+          <div class="routine-row__head">
+            <span class="course-code">${escapeHtml(ex.displayCode)}</span>
+            <span class="routine-gap-pill">${escapeHtml(ex.gapLabel)}</span>
+            <span class="routine-status-pill" data-routine-status>Upcoming</span>
+          </div>
+          <div class="routine-row__title">${escapeHtml(ex.courseName)}</div>
+          <div class="routine-row__meta">
+            ${escapeHtml(ex.timeLabel)} &middot; ${ex.credits} Credits (${ex.durationHours}h) &middot; <span data-routine-pace></span>
+          </div>
+        </div>
+        <div class="routine-row__actions">
+          <a class="btn btn--secondary btn--sm" href="${root}${ex.courseUrl}">Revise</a>
+          <a class="btn btn--ghost btn--sm" href="${root}planner/index.html?exam=${ex.courseCode}">Plan</a>
+        </div>
+      </div>`).join('\n');
+
+  return `
+    <section id="examRoutineSection" class="panel-card routine-card" aria-labelledby="examRoutineHeading">
+      <div class="routine-card__head">
+        <div>
+          <span class="editorial-header__eyebrow">${escapeHtml(EXAM_SESSION.toUpperCase())}</span>
+          <h2 id="examRoutineHeading" class="routine-card__title">Official Exam Routine &amp; Gap Schedule</h2>
+          <p class="routine-card__sub">Venue: <strong>${escapeHtml(EXAM_VENUE)}</strong> &middot; All exams begin at <strong>9:00 AM</strong></p>
+        </div>
+      </div>
+      <div class="routine-list">
+        ${rowsHtml}
+      </div>
+    </section>`;
+}
+
 /* ---------- Render Home Page (Minimal Doorway Dashboard) ---------- */
 function buildHomePage(courses, totalLessons) {
   const cardsHtml = courses
     .map((c) => {
       const lessonIds = c.lessons.map((l) => l.id).join(',');
+      const ex = getExamByCourse(c.code);
+      const examRowHtml = ex
+        ? `<div class="course-card__exam" data-course-exam="${c.code}">
+            <span class="course-card__exam-date">${SVG.calendarCheck} ${escapeHtml(ex.shortDay)}, ${escapeHtml(ex.shortDate)}</span>
+            <span class="course-card__exam-cd" data-course-exam-cd></span>
+          </div>
+          <div class="course-card__pace" data-course-exam-pace></div>`
+        : '';
       return `
-      <a class="course-card" href="${c.url}" data-course-card data-lesson-ids="${lessonIds}">
+      <a class="course-card" href="${c.url}" data-course-card data-course-code="${c.code}" data-lesson-ids="${lessonIds}">
         <div class="course-card__top">
           <span class="course-code">${escapeHtml(c.code)}</span>
           <span class="course-card__count">${c.lessons.length} lessons</span>
         </div>
         <h3 class="course-card__title">${escapeHtml(c.name)}</h3>
+        ${examRowHtml}
         <div class="course-card__footer">
           <div class="progress-meta">
             <span data-course-progress-text>0 / ${c.lessons.length}</span>
@@ -1184,6 +1272,8 @@ function buildHomePage(courses, totalLessons) {
       </div>
       <a id="continueLink" class="btn btn--primary btn--sm" href="index.html">Resume ${SVG.arrowRight}</a>
     </section>
+
+    ${renderNextExamBanner('', true)}
 
     <section class="home-section" aria-labelledby="coursesHeading">
       <div class="section-heading">
@@ -1313,6 +1403,22 @@ function buildPlannerPage() {
         <span class="planner-stat-card__label">Focused Today</span>
         <span id="plannerStatsFocused" class="planner-stat-card__val">0m</span>
       </div>
+    </section>
+
+    <section class="panel-card exam-autoplan-card" id="examAutoPlannerCard" aria-labelledby="examAutoPlanHeading">
+      <div class="exam-autoplan__head">
+        <div>
+          <span class="editorial-header__eyebrow">GAP-DAY REVISION AUTO-PLANNER</span>
+          <h2 id="examAutoPlanHeading" class="planner-compose__title" style="margin-bottom:4px">Auto-Plan for Your Next Exam</h2>
+          <p class="exam-autoplan__desc">Picks your incomplete <strong>★★★ High-yield</strong> lessons first and paces them across the days left before the exam.</p>
+        </div>
+      </div>
+      <div class="exam-autoplan__controls">
+        <label class="sr-only" for="examAutoPlanSelect">Select exam</label>
+        <select id="examAutoPlanSelect" class="planner-input exam-autoplan__select"></select>
+        <button type="button" id="examAutoPlanBtn" class="btn btn--primary">Add Today&rsquo;s Revision Plan</button>
+      </div>
+      <div id="examAutoPlanSummary" class="exam-autoplan__summary"></div>
     </section>
 
     <section class="panel-card planner-compose" aria-labelledby="plannerAddHeading">
@@ -1500,6 +1606,22 @@ function buildCoursePages(courses) {
       <header class="editorial-header">
         <span class="editorial-header__eyebrow">${escapeHtml(course.code)} &middot; ${course.lessons.length} LESSONS &middot; ${highYieldCount} ★★★ HIGH-YIELD</span>
         <h1>${escapeHtml(course.name)}</h1>
+        ${(() => {
+          const ex = getExamByCourse(course.code);
+          if (!ex) return '';
+          return `
+        <div class="course-exam-strip" data-course-exam-strip="${course.code}" data-lesson-ids="${course.lessons.map((l) => l.id).join(',')}">
+          <div class="course-exam-strip__info">
+            <span class="course-exam-strip__date">${SVG.calendarCheck} <strong>Exam: ${escapeHtml(ex.shortDay)}, ${escapeHtml(ex.dateLabel)}</strong> &middot; ${escapeHtml(ex.timeLabel)} &middot; Curzon Hall</span>
+            <span class="course-exam-strip__meta">
+              <span class="routine-gap-pill">${escapeHtml(ex.gapLabel)}</span>
+              <span class="course-exam-strip__cd" data-course-strip-cd></span>
+              <span class="course-exam-strip__pace" data-course-strip-pace></span>
+            </span>
+          </div>
+          <a class="btn btn--secondary btn--sm" href="${root}planner/index.html?exam=${course.code}">Auto-Plan Revision ${SVG.arrowRight}</a>
+        </div>`;
+        })()}
 
         <div class="progress-summary">
           <div class="progress-summary__bar-wrap">
@@ -1668,6 +1790,10 @@ function buildExamPrepPage(courses, flatLessons) {
         Synthesized directly from ISRT 1st Incourse, 2nd Incourse, and Year Final examination papers alongside official course materials. Every lesson and every section unit across the archive carries an empirical <strong>★</strong>, <strong>★★</strong>, or <strong>★★★</strong> importance rating.
       </p>
     </header>
+
+    ${renderNextExamBanner(root, false)}
+
+    ${renderExamRoutineCard(root)}
 
     <section class="exam-arch-grid" aria-label="Official ISRT exam structure">
       <div class="exam-arch-card">

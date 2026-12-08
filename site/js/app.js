@@ -22,6 +22,14 @@ import {
 import { initLessonToc, initReadingProgressBar } from './toc.js';
 import { initSearchPage } from './search.js';
 import { initGlobalTimer, initPlannerPage } from './timer-planner.js';
+import {
+  EXAM_SCHEDULE,
+  EXAM_VENUE,
+  formatShortCountdown,
+  getExamByCourse,
+  getExamState,
+  getNextUpcomingExam,
+} from './exam-schedule.js';
 
 const ICONS = {
   sun: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>',
@@ -869,6 +877,183 @@ function initKeyboardShortcuts(lessonActions) {
   });
 }
 
+/* ---------- Exam Countdown, Official Routine & Course Pacing ---------- */
+function formatPace(incompleteCount, state) {
+  if (state.status === 'done') return 'Exam completed';
+  if (incompleteCount <= 0) return 'All lessons completed';
+  if (state.status === 'live') return `${incompleteCount} left · Exam today`;
+  const days = Math.max(1, state.daysCeil);
+  const perDay = Math.ceil(incompleteCount / days);
+  return `${incompleteCount} left · ~${perDay}/day needed`;
+}
+
+function initExamScheduleUi() {
+  const banner = document.getElementById('nextExamBanner');
+  const routineRows = Array.from(document.querySelectorAll('[data-routine-row]'));
+  const courseCards = Array.from(document.querySelectorAll('[data-course-card][data-course-code]'));
+  const courseStrip = document.querySelector('[data-course-exam-strip]');
+
+  if (!banner && !routineRows.length && !courseCards.length && !courseStrip) return;
+
+  const root = document.documentElement.dataset.root || './';
+  const completed = getCompletedSet();
+
+  // Build quick map of courseCode -> { total, done } from DOM cards or search-index.json
+  const courseStats = new Map();
+  courseCards.forEach((card) => {
+    const code = card.dataset.courseCode;
+    const ids = (card.dataset.lessonIds || '').split(',').filter(Boolean);
+    const done = ids.filter((id) => completed.has(id)).length;
+    courseStats.set(code, { total: ids.length, done });
+  });
+  if (courseStrip) {
+    const code = courseStrip.dataset.courseExamStrip;
+    const ids = (courseStrip.dataset.lessonIds || '').split(',').filter(Boolean);
+    const done = ids.filter((id) => completed.has(id)).length;
+    courseStats.set(code, { total: ids.length, done });
+  }
+
+  const updateAll = () => {
+    const now = Date.now();
+    const nextExam = getNextUpcomingExam(now);
+
+    // 1. Update Next Exam Countdown Banner
+    if (banner) {
+      const kickerEl = banner.querySelector('[data-next-exam-kicker]');
+      const titleEl = banner.querySelector('[data-next-exam-title]');
+      const metaEl = banner.querySelector('[data-next-exam-meta]');
+      const progEl = banner.querySelector('[data-next-exam-progress]');
+      const daysEl = banner.querySelector('[data-cd-days]');
+      const hrsEl = banner.querySelector('[data-cd-hours]');
+      const minsEl = banner.querySelector('[data-cd-mins]');
+      const reviseLink = banner.querySelector('[data-next-exam-revise]');
+      const planLink = banner.querySelector('[data-next-exam-plan]');
+
+      if (!nextExam) {
+        banner.dataset.examState = 'all-done';
+        if (kickerEl) kickerEl.textContent = `ALL EXAMS COMPLETED · ${EXAM_VENUE.toUpperCase()}`;
+        if (titleEl) titleEl.textContent = 'All 7 Annual Exams Finished!';
+        if (metaEl) metaEl.textContent = '1st Year Honours Annual Exam 2026 schedule completed.';
+        if (progEl) progEl.textContent = '';
+        if (daysEl) daysEl.textContent = '0';
+        if (hrsEl) hrsEl.textContent = '0';
+        if (minsEl) minsEl.textContent = '0';
+      } else {
+        const st = getExamState(nextExam, now);
+        banner.dataset.examState = st.status;
+        if (kickerEl) {
+          kickerEl.textContent =
+            st.status === 'live'
+              ? `EXAM IN PROGRESS · ${EXAM_VENUE.toUpperCase()}`
+              : `NEXT EXAM · ${EXAM_VENUE.toUpperCase()}`;
+        }
+        if (titleEl) titleEl.textContent = `${nextExam.displayCode}: ${nextExam.courseName}`;
+        if (metaEl) {
+          metaEl.textContent = `${nextExam.shortDay}, ${nextExam.dateLabel} · ${nextExam.timeLabel} · ${nextExam.credits} Credits`;
+        }
+        if (daysEl) daysEl.textContent = String(st.days).padStart(2, '0');
+        if (hrsEl) hrsEl.textContent = String(st.hours).padStart(2, '0');
+        if (minsEl) minsEl.textContent = String(st.mins).padStart(2, '0');
+        if (reviseLink) reviseLink.setAttribute('href', `${root}${nextExam.courseUrl}`);
+        if (planLink) planLink.setAttribute('href', `${root}planner/index.html?exam=${nextExam.courseCode}`);
+
+        const stat = courseStats.get(nextExam.courseCode);
+        if (progEl && stat && stat.total > 0) {
+          const pct = Math.round((stat.done / stat.total) * 100);
+          const left = Math.max(0, stat.total - stat.done);
+          progEl.textContent = `Your progress: ${stat.done}/${stat.total} lessons (${pct}%) · ${formatPace(left, st)}`;
+        }
+      }
+    }
+
+    // 2. Update Course Cards on Homepage
+    courseCards.forEach((card) => {
+      const code = card.dataset.courseCode;
+      const ex = getExamByCourse(code);
+      if (!ex) return;
+      const st = getExamState(ex, now);
+      const cdEl = card.querySelector('[data-course-exam-cd]');
+      const paceEl = card.querySelector('[data-course-exam-pace]');
+      const isNext = nextExam && nextExam.courseCode === code;
+      card.dataset.examState = isNext ? 'next' : st.status;
+      if (cdEl) {
+        cdEl.textContent = isNext && st.status === 'upcoming' ? `Next · ${formatShortCountdown(st)}` : formatShortCountdown(st);
+        cdEl.dataset.state = isNext ? 'next' : st.status;
+      }
+      const stat = courseStats.get(code);
+      if (paceEl && stat) {
+        paceEl.textContent = formatPace(Math.max(0, stat.total - stat.done), st);
+      }
+    });
+
+    // 3. Update Course Page Exam Strip
+    if (courseStrip) {
+      const code = courseStrip.dataset.courseExamStrip;
+      const ex = getExamByCourse(code);
+      if (ex) {
+        const st = getExamState(ex, now);
+        const cdEl = courseStrip.querySelector('[data-course-strip-cd]');
+        const paceEl = courseStrip.querySelector('[data-course-strip-pace]');
+        const isNext = nextExam && nextExam.courseCode === code;
+        if (cdEl) {
+          cdEl.textContent = formatShortCountdown(st);
+          cdEl.dataset.state = isNext ? 'next' : st.status;
+        }
+        const stat = courseStats.get(code);
+        if (paceEl && stat) {
+          paceEl.textContent = formatPace(Math.max(0, stat.total - stat.done), st);
+        }
+      }
+    }
+
+    // 4. Update Official Routine Rows on Exam Prep Hub
+    routineRows.forEach((row) => {
+      const code = row.dataset.courseCode;
+      const ex = getExamByCourse(code);
+      if (!ex) return;
+      const st = getExamState(ex, now);
+      const isNext = nextExam && nextExam.courseCode === code;
+      const stateKey = isNext ? (st.status === 'live' ? 'live' : 'next') : st.status;
+      row.dataset.state = stateKey;
+      const statusEl = row.querySelector('[data-routine-status]');
+      if (statusEl) {
+        if (stateKey === 'live') statusEl.textContent = 'In Progress';
+        else if (stateKey === 'next') statusEl.textContent = `Next Up · ${formatShortCountdown(st)}`;
+        else if (stateKey === 'done') statusEl.textContent = 'Completed';
+        else statusEl.textContent = formatShortCountdown(st);
+      }
+      const paceEl = row.querySelector('[data-routine-pace]');
+      const stat = courseStats.get(code);
+      if (paceEl && stat) {
+        paceEl.textContent = `${stat.done}/${stat.total} done · ${formatPace(Math.max(0, stat.total - stat.done), st)}`;
+      }
+    });
+  };
+
+  updateAll();
+
+  // On Exam Prep Hub, fetch search-index.json once to enrich routine rows & banner with lesson completion stats
+  if (courseStats.size === 0 && (banner || routineRows.length)) {
+    fetch(`${root}data/search-index.json`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data || !Array.isArray(data.documents)) return;
+        const grouped = new Map();
+        for (const d of data.documents) {
+          if (!grouped.has(d.courseCode)) grouped.set(d.courseCode, { total: 0, done: 0 });
+          const g = grouped.get(d.courseCode);
+          g.total += 1;
+          if (completed.has(d.id)) g.done += 1;
+        }
+        grouped.forEach((v, k) => courseStats.set(k, v));
+        updateAll();
+      })
+      .catch(() => {});
+  }
+
+  window.setInterval(updateAll, 30000);
+}
+
 /* ---------- Boot ---------- */
 function boot() {
   // Apply saved or system theme
@@ -910,10 +1095,13 @@ function boot() {
 
   if (pageType === 'home') {
     initHomePage();
+    initExamScheduleUi();
   } else if (pageType === 'course') {
     initCoursePage();
+    initExamScheduleUi();
   } else if (pageType === 'exam-prep') {
     initExamPrepPage();
+    initExamScheduleUi();
   } else if (pageType === 'bookmarks') {
     initBookmarksPage();
   } else if (pageType === 'planner') {
